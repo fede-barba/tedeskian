@@ -8,16 +8,7 @@ permissions:
 
 jobs:
   build-macos:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: macos-latest
-            args: '--target aarch64-apple-darwin' # Mac Apple Silicon (M1/M2/M3/M4)
-          - platform: macos-latest
-            args: '--target x86_64-apple-darwin'  # Mac Intel
-
-    runs-on: ${{ matrix.platform }}
+    runs-on: macos-latest
 
     steps:
       - name: Checkout repository
@@ -55,4 +46,4 @@ jobs:
           releaseBody: 'Build generata per macOS.'
           releaseDraft: true
           prerelease: false
-          args: ${{ matrix.args }}
+          args: '--target universal-apple-darwin'
