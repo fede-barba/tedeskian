@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-ssr
+src-tauri/target
+backend/.venv
+backend/__pycache__
+*.local
+.DS_Store
+.env
+.env.*
+!.env.example

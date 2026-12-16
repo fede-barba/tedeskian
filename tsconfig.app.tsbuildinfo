@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/audiowaveform.tsx","./src/components/circularplatform.tsx","./src/lib/audiorecorder.ts","./src/lib/speechapi.ts","./src/lib/waveform.ts","./src/pages/stagepage.tsx"],"version":"5.9.3"}
