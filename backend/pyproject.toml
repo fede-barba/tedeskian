@@ -2,7 +2,7 @@
 name = "tedeskian-backend"
 version = "0.1.0"
 description = "Local speech backend (Supertonic-3 TTS + Cactus Whistle ASR) for Tedeskian"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.15"
 dependencies = [
     "cactus-compute>=4.3.0",
     "fastapi>=0.115.0",
