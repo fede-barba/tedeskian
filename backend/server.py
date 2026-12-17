@@ -1,7 +1,9 @@
+import argparse
 import difflib
 import io
 import os
 import re
+import sys
 import tempfile
 import threading
 from contextlib import asynccontextmanager
@@ -319,7 +321,45 @@ async def transcribe(
             os.remove(tmp_path)
 
 
-if __name__ == "__main__":
+def _watch_parent_stdin() -> None:
+    try:
+        while sys.stdin and sys.stdin.buffer.read(1024):
+            pass
+    except Exception:
+        pass
+    os._exit(0)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Tedeskian local speech backend")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument(
+        "--watch-stdin",
+        action="store_true",
+        help="Exit automatically when parent closes stdin pipe",
+    )
+    args = parser.parse_args()
+
+    # In PyInstaller --noconsole builds on Windows, stdout/stderr may be None,
+    # which crashes uvicorn's default TTY log formatter.
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
+    if args.watch_stdin:
+        threading.Thread(target=_watch_parent_stdin, daemon=True).start()
+
     import uvicorn
 
-    uvicorn.run(app, host="127.0.0.1", port=8765)
+    uvicorn.run(
+        app,
+        host=args.host,
+        port=args.port,
+        log_config=None if getattr(sys, "frozen", False) else uvicorn.config.LOGGING_CONFIG,
+    )
+
+
+if __name__ == "__main__":
+    main()

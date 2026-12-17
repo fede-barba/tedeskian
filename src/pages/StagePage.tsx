@@ -189,18 +189,43 @@ export function StagePage({
     return promise;
   };
 
+  const [backendRetryCount, setBackendRetryCount] = useState(0);
+
   useEffect(() => {
     let active = true;
-    void checkSpeechBackend().then((ok) => {
+    let timerId: number | null = null;
+    const MAX_ATTEMPTS = 40;
+    let attempts = 0;
+
+    setBackendOnline(null);
+
+    const pollBackend = async () => {
       if (!active) return;
-      setBackendOnline(ok);
+      const ok = await checkSpeechBackend();
+      if (!active) return;
       if (ok) {
+        setBackendOnline(true);
+        setError(null);
         void loadTargetAudio('normal').catch(() => {});
+        return;
       }
-    });
+      attempts += 1;
+      if (attempts < MAX_ATTEMPTS) {
+        timerId = window.setTimeout(() => {
+          void pollBackend();
+        }, 500);
+      } else {
+        setBackendOnline(false);
+      }
+    };
+
+    void pollBackend();
 
     return () => {
       active = false;
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
       recordingRef.current?.cancel();
       if (targetRafRef.current !== null) {
         cancelAnimationFrame(targetRafRef.current);
@@ -227,7 +252,7 @@ export function StagePage({
       slowAudioRef.current = null;
       userAudioRef.current = null;
     };
-  }, []);
+  }, [backendRetryCount]);
 
   const stopTargetRaf = () => {
     if (targetRafRef.current !== null) {
@@ -447,19 +472,41 @@ export function StagePage({
           result ? 'max-w-5xl' : 'max-w-lg'
         }`}
       >
+        {backendOnline === null && (
+          <div className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-xs text-neutral-300">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
+            <span>Avvio del backend vocale in corso...</span>
+          </div>
+        )}
+
         {backendOnline === false && (
-          <div className="flex w-full items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-left text-xs text-amber-200">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-            <div>
-              <p className="font-medium">Backend vocale non attivo</p>
-              <p className="mt-0.5 text-amber-200/80">
-                Avvia il server locale con{' '}
-                <code className="rounded bg-black/30 px-1.5 py-0.5 text-amber-100">
-                  pnpm speech
-                </code>{' '}
-                per usare Supertonic-3 e Whistle.
-              </p>
+          <div className="flex w-full items-start justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-left text-xs text-amber-200">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+              <div>
+                <p className="font-medium">Backend vocale non attivo</p>
+                <p className="mt-0.5 text-amber-200/80">
+                  {import.meta.env.DEV ? (
+                    <>
+                      Avvia il server locale con{' '}
+                      <code className="rounded bg-black/30 px-1.5 py-0.5 text-amber-100">
+                        pnpm speech
+                      </code>{' '}
+                      per usare Supertonic-3 e Whistle.
+                    </>
+                  ) : (
+                    'Impossibile connettersi al servizio vocale locale. Riprova tra qualche secondo.'
+                  )}
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setBackendRetryCount((c) => c + 1)}
+              className="shrink-0 rounded-lg border border-amber-400/30 bg-amber-400/15 px-2.5 py-1 text-[11px] font-medium text-amber-100 transition hover:bg-amber-400/25"
+            >
+              Riprova
+            </button>
           </div>
         )}
 

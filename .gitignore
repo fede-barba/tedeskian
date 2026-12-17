@@ -2,7 +2,10 @@ node_modules
 dist
 dist-ssr
 src-tauri/target
+src-tauri/binaries
 backend/.venv
+backend/build
+backend/dist
 backend/__pycache__
 *.local
 .DS_Store

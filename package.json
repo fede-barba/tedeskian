@@ -10,6 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "speech": "uv --directory backend run python server.py",
+    "speech:build": "uv --directory backend run --group build python build_sidecar.py",
+    "tauri:before-build": "uv --directory backend run --group build python build_sidecar.py --if-stale && pnpm build",
     "tauri": "tauri"
   },
   "dependencies": {
