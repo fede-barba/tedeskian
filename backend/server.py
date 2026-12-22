@@ -7,7 +7,69 @@ import sys
 import tempfile
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
+
+
+def _is_writable_dir(path: Path) -> bool:
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            dir=path, prefix=".tedeskian-write-test-", delete=True
+        ):
+            pass
+        return True
+    except OSError:
+        return False
+
+
+def _configure_cache_dirs() -> Path:
+    candidates: list[Path] = []
+    xdg_env = os.environ.get("XDG_CACHE_HOME", "").strip()
+    if xdg_env:
+        candidates.append(Path(xdg_env).expanduser())
+
+    if sys.platform == "darwin":
+        candidates.append(Path.home() / "Library" / "Caches" / "com.tedeskian.desktop")
+    else:
+        candidates.append(Path.home() / ".cache")
+        if sys.platform == "win32":
+            local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
+            if local_app_data:
+                candidates.append(Path(local_app_data) / "com.tedeskian.desktop")
+
+    fallback_dir = Path(tempfile.gettempdir()) / "tedeskian-cache"
+    candidates.append(fallback_dir)
+
+    cache_root = fallback_dir
+    for candidate in candidates:
+        if _is_writable_dir(candidate):
+            cache_root = candidate
+            break
+
+    if not xdg_env or not _is_writable_dir(Path(xdg_env).expanduser()):
+        os.environ["XDG_CACHE_HOME"] = str(cache_root)
+
+    supertonic_env = os.environ.get("SUPERTONIC_CACHE_DIR", "").strip()
+    supertonic_ok = False
+    if supertonic_env:
+        supertonic_path = Path(supertonic_env).expanduser()
+        supertonic_ok = _is_writable_dir(supertonic_path.parent) and _is_writable_dir(
+            supertonic_path
+        )
+    if not supertonic_ok:
+        os.environ["SUPERTONIC_CACHE_DIR"] = str(cache_root / "supertonic3")
+
+    hf_env = os.environ.get("HF_HOME", "").strip()
+    if not hf_env or not _is_writable_dir(Path(hf_env).expanduser()):
+        os.environ["HF_HOME"] = str(cache_root / "huggingface")
+
+    os.environ.setdefault("CACTUS_TELEMETRY", "0")
+    return cache_root
+
+
+# Must run before importing ML libraries because huggingface_hub reads cache env vars at import time.
+_configure_cache_dirs()
 
 import cactus
 import numpy as np

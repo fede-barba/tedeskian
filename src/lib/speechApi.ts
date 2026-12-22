@@ -27,6 +27,43 @@ export async function checkSpeechBackend(): Promise<boolean> {
   }
 }
 
+export class SpeechApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'SpeechApiError';
+    this.status = status;
+  }
+}
+
+async function extractErrorMessage(
+  response: Response,
+  fallback: string,
+): Promise<string> {
+  const raw = (await response.text()).trim();
+  if (raw) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (
+        typeof parsed === 'object' &&
+        parsed !== null &&
+        'detail' in parsed &&
+        typeof (parsed as { detail: unknown }).detail === 'string'
+      ) {
+        const detail = (parsed as { detail: string }).detail.trim();
+        if (detail) {
+          return detail;
+        }
+      }
+    } catch {
+      // Response body is not JSON; fall back to raw text.
+    }
+    return raw;
+  }
+  return fallback;
+}
+
 export async function synthesizeGermanSpeech(
   text: string,
   options?: { voice?: string; speed?: number },
@@ -43,8 +80,11 @@ export async function synthesizeGermanSpeech(
   });
 
   if (!response.ok) {
-    const message = await response.text();
-    throw new Error(message || `Errore TTS (${response.status})`);
+    const message = await extractErrorMessage(
+      response,
+      `Errore TTS (${response.status})`,
+    );
+    throw new SpeechApiError(message, response.status);
   }
 
   return response.blob();
@@ -67,8 +107,11 @@ export async function transcribeGermanAudio(
   });
 
   if (!response.ok) {
-    const message = await response.text();
-    throw new Error(message || `Errore ASR (${response.status})`);
+    const message = await extractErrorMessage(
+      response,
+      `Errore ASR (${response.status})`,
+    );
+    throw new SpeechApiError(message, response.status);
   }
 
   return (await response.json()) as TranscribeResult;

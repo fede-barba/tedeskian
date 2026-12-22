@@ -22,6 +22,7 @@ import {
 } from '../lib/audioRecorder';
 import {
   checkSpeechBackend,
+  SpeechApiError,
   synthesizeGermanSpeech,
   transcribeGermanAudio,
   type TranscribeResult,
@@ -305,7 +306,7 @@ export function StagePage({
       stopTargetRaf();
       setTargetProgress(null);
       setPlayingSpeed(null);
-      setBackendOnline(false);
+      setBackendOnline(err instanceof SpeechApiError);
       setError(
         err instanceof Error
           ? err.message
@@ -405,6 +406,7 @@ export function StagePage({
           onComplete();
         }
       } catch (err) {
+        setBackendOnline(err instanceof SpeechApiError);
         setError(
           err instanceof Error
             ? err.message

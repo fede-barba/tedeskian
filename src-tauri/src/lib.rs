@@ -34,7 +34,7 @@ fn resolve_sidecar_path() -> Option<PathBuf> {
     None
 }
 
-fn spawn_sidecar() -> Option<Child> {
+fn spawn_sidecar(app_handle: &tauri::AppHandle) -> Option<Child> {
     if is_backend_running() {
         return None;
     }
@@ -45,6 +45,14 @@ fn spawn_sidecar() -> Option<Child> {
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
+
+    if let Ok(cache_root) = app_handle.path().app_cache_dir() {
+        let _ = std::fs::create_dir_all(&cache_root);
+        cmd.env("XDG_CACHE_HOME", &cache_root)
+            .env("SUPERTONIC_CACHE_DIR", cache_root.join("supertonic3"))
+            .env("HF_HOME", cache_root.join("huggingface"))
+            .env("CACTUS_TELEMETRY", "0");
+    }
 
     #[cfg(target_os = "windows")]
     cmd.creation_flags(CREATE_NO_WINDOW);
@@ -68,7 +76,7 @@ fn stop_sidecar(app_handle: &tauri::AppHandle) {
 pub fn run() {
     let app = tauri::Builder::default()
         .setup(|app| {
-            let child = spawn_sidecar();
+            let child = spawn_sidecar(app.handle());
             app.manage(SpeechBackend(Mutex::new(child)));
             Ok(())
         })
